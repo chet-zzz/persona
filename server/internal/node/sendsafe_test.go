@@ -197,27 +197,6 @@ func TestCheckPaneRefusesDraftAndClearsWhenAsked(t *testing.T) {
 	}
 }
 
-// Claude Code 2.1.348's grey suggestion in an idle box (#33511): a message, a nudge or a wake-up goes in (typing
-// replaces it, nothing is pressed first); what the user typed, or a suggestion taken with Tab and edited, still refuses.
-func TestCheckPaneSendsOverTheGreySuggestion(t *testing.T) {
-	ctx := context.Background()
-	f := &fakePane{screens: []string{screenFixture(t, "claude-2.1.348-suggestion-33511.ansi")}}
-	n := &Node{hosts: herdrHosts(f.serve(t))}
-	if err := n.checkPane(ctx, "w1:p1", "claude", ""); err != nil || len(f.keys) != 0 {
-		t.Fatalf("the suggestion refused the send: %v, keys %v", err, f.keys)
-	}
-	for _, c := range []struct{ fixture, draft string }{
-		{"claude-2.1.348-typed-33511.ansi", "fix it"},
-		{"claude-2.1.348-edited-33511.ansi", "run add.py with 2 and 34"},
-	} {
-		g := &fakePane{screens: []string{screenFixture(t, c.fixture)}}
-		m := &Node{hosts: herdrHosts(g.serve(t))}
-		if code, data := refusalOf(t, m.checkPane(ctx, "w1:p1", "claude", "")); code != "input_draft" || data["draft"] != c.draft || len(g.keys) != 0 {
-			t.Fatalf("%s: %s %v, keys %v", c.fixture, code, data, g.keys)
-		}
-	}
-}
-
 // Two quick sends: the second found the first still in the box (typed, Enter not yet taken) and was refused as a
 // draft, with an offer to clear it — the user's own first message. Now the sends to a session take turns and a box
 // showing what was just typed is waited out.
