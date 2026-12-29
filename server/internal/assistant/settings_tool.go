@@ -2158,9 +2158,9 @@ func (s *Service) setProcessSwitch(key, applied string) func(context.Context, js
 }
 
 func (s *Service) prValidationHost() prvalidation.SettingsHost {
-	return prvalidation.FuncHost{
-		Get: func(ctx context.Context) prvalidation.Settings { return s.settings(ctx).PRValidation },
-		Update: func(ctx context.Context, fn func(*prvalidation.Settings) error) error {
+	return prvalidation.NewFuncHost(
+		func(ctx context.Context) prvalidation.Settings { return s.settings(ctx).PRValidation },
+		func(ctx context.Context, fn func(*prvalidation.Settings) error) error {
 			if s.store() == nil {
 				return errors.New("no database on this hub")
 			}
@@ -2170,7 +2170,7 @@ func (s *Service) prValidationHost() prvalidation.SettingsHost {
 			}
 			return err
 		},
-	}
+	)
 }
 
 func (s *Service) setFollowAcrossAgents(ctx context.Context, v json.RawMessage) (*ownChange, error) {

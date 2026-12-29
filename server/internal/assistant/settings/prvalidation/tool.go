@@ -17,34 +17,20 @@ type SettingsHost interface {
 	UpdatePRValidationSettings(ctx context.Context, fn func(*Settings) error) error
 }
 
-// FuncHost adapts read/write closures into a SettingsHost without adding methods to assistant.Service.
-type FuncHost struct {
-	Get    func(context.Context) Settings
-	Update func(context.Context, func(*Settings) error) error
+// funcHost adapts read/write closures into a SettingsHost without adding methods to assistant.Service.
+type funcHost struct {
+	get    func(context.Context) Settings
+	update func(context.Context, func(*Settings) error) error
 }
 
-func (h FuncHost) PRValidationSettings(ctx context.Context) Settings { return h.Get(ctx) }
-func (h FuncHost) UpdatePRValidationSettings(ctx context.Context, fn func(*Settings) error) error {
-	return h.Update(ctx, fn)
+// NewFuncHost wraps read/write closures as a SettingsHost.
+func NewFuncHost(get func(context.Context) Settings, update func(context.Context, func(*Settings) error) error) SettingsHost {
+	return funcHost{get: get, update: update}
 }
 
-// ObservedPR is the minimal URL/HeadOID pair read from a task's observed PR facts.
-type ObservedPR struct {
-	URL     string
-	HeadOID string
-}
-
-// ValidateCriterionPRWithFacts checks a kind "pr" criterion artifact using observed PR facts.
-func (s Settings) ValidateCriterionPRWithFacts(a *assistantwire.CriterionArtifact, isGitHubPR bool, normalize func(string) string, facts []ObservedPR) error {
-	return s.ValidateCriterionPR(a, isGitHubPR, func(url string) string {
-		want := normalize(url)
-		for _, f := range facts {
-			if normalize(f.URL) == want {
-				return f.HeadOID
-			}
-		}
-		return ""
-	})
+func (h funcHost) PRValidationSettings(ctx context.Context) Settings { return h.get(ctx) }
+func (h funcHost) UpdatePRValidationSettings(ctx context.Context, fn func(*Settings) error) error {
+	return h.update(ctx, fn)
 }
 
 // ValidateCriterionPR checks a kind "pr" criterion artifact URL and head_oid under s.

@@ -18,16 +18,12 @@ func cleanCriterionArtifactsForSession(t Todo, callerMachine, callerSession stri
 		a := t.Agents[i]
 		return a.MachineID, a.SessionID, a.Cwd, a.DismissedAt == nil && a.ReleasedAt == nil
 	})
-	var facts []prvalidation.ObservedPR
-	for _, f := range t.OtherPRs {
-		facts = append(facts, prvalidation.ObservedPR{URL: f.URL, HeadOID: f.HeadOID})
-	}
-	if t.PRStatus != nil {
-		facts = append(facts, prvalidation.ObservedPR{URL: t.PRStatus.URL, HeadOID: t.PRStatus.HeadOID})
-	}
 	return taskapp.CleanCriterionArtifactsWithBase(input, wireids.MachineID(callerMachine), baseDir, func(a *assistantwire.CriterionArtifact) error {
 		m := ciPRURL.FindStringIndex(a.URL)
-		return prVal.ValidateCriterionPRWithFacts(a, m != nil && m[0] == 0, triageNormalizePRURL, facts)
+		return prVal.ValidateCriterionPR(a, m != nil && m[0] == 0, func(u string) string {
+			f, _ := todoObservedPRState(t, u)
+			return f.HeadOID
+		})
 	}, func(machine wireids.MachineID) bool {
 		return slices.ContainsFunc(t.Agents, func(agent TodoAgent) bool { return agent.MachineID == string(machine) && agent.DismissedAt == nil })
 	})
