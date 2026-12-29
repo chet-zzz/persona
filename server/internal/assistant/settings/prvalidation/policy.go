@@ -154,8 +154,11 @@ func normalizePrefix(raw string) (string, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
 		return "", fmt.Errorf("pr_url_prefixes entry %q must be a valid http:// or https:// URL without credentials", trimmed)
 	}
-	if u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("pr_url_prefixes entry %q must not include query parameters or fragments", trimmed)
+	if u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" {
+		return "", fmt.Errorf("pr_url_prefixes entry %q must not include query parameters, fragments, or encoded path escapes", trimmed)
+	}
+	if hasDotSegment(u.Path) {
+		return "", fmt.Errorf("pr_url_prefixes entry %q must not contain . or .. path segments", trimmed)
 	}
 	path := strings.TrimRight(u.EscapedPath(), "/") + "/"
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + path, nil
@@ -174,11 +177,12 @@ func (s Settings) MatchesPRURL(raw string) bool {
 // MatchesAnyPrefix reports whether raw is a safe HTTP(S) URL matching at least one prefix in prefixes.
 func MatchesAnyPrefix(raw string, prefixes []string) bool {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || len(prefixes) == 0 || hasControlChar(trimmed) {
+	if trimmed == "" || len(trimmed) > 2048 || len(prefixes) == 0 || hasControlChar(trimmed) {
 		return false
 	}
 	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil ||
+		u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" || hasDotSegment(u.Path) {
 		return false
 	}
 	// Require a non-root path so a bare host URL like "https://code.example.com/" is not accepted as a PR URL.
@@ -209,6 +213,15 @@ func FormatPrefixes(prefixes []string) string {
 		return "none"
 	}
 	return strings.Join(prefixes, ", ")
+}
+
+func hasDotSegment(path string) bool {
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "." || seg == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func hasControlChar(s string) bool {

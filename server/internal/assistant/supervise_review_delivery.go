@@ -100,7 +100,7 @@ func (s *Service) qualifyDelivery(ctx context.Context, t Todo) (*reviewDelivery,
 	if err != nil {
 		return nil, err
 	}
-	prs := deliveryPRURLs(t, links, excluded)
+	prs := deliveryPRURLs(t, links, excluded, s.settings(ctx).PRValidation)
 	waiverID, waiver := taskapp.OwnerDeliveryWaiver(ctx, s.todoDB(), t.ID, t.CreatedAt, t.ReopenedAt)
 	proof, err := s.deliveryProof(ctx, t, mode, revision, prs, issues)
 	if err != nil {

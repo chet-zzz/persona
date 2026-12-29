@@ -18,13 +18,13 @@ func (s Settings) ResolveDeliveryPR(
 	samePR func(a, b string) bool,
 	importOwned func(pr string) (string, error),
 ) (string, error) {
-	customAllowed := s.MatchesPRURL(raw)
+	pr := strings.TrimSpace(raw)
+	customAllowed := s.MatchesPRURL(pr)
 	_, link, err := repository.ParseTaskLink(raw)
 	custom := err != nil || link.Kind != "pull_request"
-	pr := strings.TrimSpace(raw)
 	if !custom {
 		pr = link.CanonicalURL
-	} else if !customAllowed && repository.CheckLinkInput(repository.LinkInput{URL: raw}) != nil {
+	} else if repository.CheckLinkInput(repository.LinkInput{URL: pr}) != nil {
 		return "", fmt.Errorf("%w: delivery_pr must be a full pull request URL", taskapp.ErrDeliveryAssociation)
 	}
 	if !rowsOK {

@@ -60,6 +60,9 @@ func TestValidatePrefixes(t *testing.T) {
 		{"https://user:pass@code.example.com/"},
 		{"https://code.example.com/?q=1"},
 		{"https://code.example.com/#frag"},
+		{"https://code.example.com/team/../other"},
+		{"https://code.example.com/team/./repo"},
+		{"https://code.example.com/team/%2e%2e/other"},
 		{"https://code.example.com/\n"},
 		{"https:///missing-host"},
 	}
@@ -93,6 +96,12 @@ func TestMatchesPRURL(t *testing.T) {
 		"https://code.example.com",
 		"https://code.example.com.evil.com/data/project/merge_requests/571",
 		"https://git.example.org/org/repo-other/pull/42",
+		"https://git.example.org/org/repo/../../other/repo/merge_requests/1",
+		"https://git.example.org/org/repo/./pull/42",
+		"https://git.example.org/org/repo/%2e%2e/other/pull/42",
+		"https://code.example.com/data/project/merge_requests/571?token=secret",
+		"https://code.example.com/data/project/merge_requests/571#diff",
+		"https://code.example.com/" + strings.Repeat("a", 2050),
 		"http://code.example.com/data/project/merge_requests/571",
 		"https://other.example.com/data/project/merge_requests/571",
 		"javascript:https://code.example.com/pull/1",
@@ -209,7 +218,19 @@ func TestResolveDeliveryPR(t *testing.T) {
 	if err != nil || got != customURL {
 		t.Fatalf("ResolveDeliveryPR with matching prefix = (%q, %v), want (%q, nil)", got, err, customURL)
 	}
-	if _, err := withPrefix.ResolveDeliveryPR("https://other.example.com/data/project/merge_requests/571", "", nil, true, same, nil); err == nil {
-		t.Fatal("ResolveDeliveryPR succeeded for unmatched host, want error")
+	customReviewURL := "https://code.example.com/team/app/reviews/12"
+	if got, err := withPrefix.ResolveDeliveryPR(customReviewURL, "", nil, true, same, nil); err != nil || got != customReviewURL {
+		t.Fatalf("ResolveDeliveryPR with custom review URL = (%q, %v), want (%q, nil)", got, err, customReviewURL)
+	}
+	for _, bad := range []string{
+		"https://other.example.com/data/project/merge_requests/571",
+		"https://code.example.com/data/project/merge_requests/571?token=secret",
+		"https://code.example.com/data/project/merge_requests/571#frag",
+		"https://code.example.com/data/project/%2e%2e/other/merge_requests/571",
+		"https://code.example.com/" + strings.Repeat("a", 2050),
+	} {
+		if _, err := withPrefix.ResolveDeliveryPR(bad, "", nil, true, same, nil); err == nil {
+			t.Errorf("ResolveDeliveryPR(%q) succeeded, want error", bad)
+		}
 	}
 }
